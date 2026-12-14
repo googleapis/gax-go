@@ -4,8 +4,8 @@ go 1.26.0
 
 require (
 	github.com/googleapis/gax-go/v2 v2.27.1
-	golang.org/x/mod v0.43.0
-	google.golang.org/grpc v1.85.0
+	golang.org/x/mod v0.44.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (
