@@ -59,6 +59,21 @@ func TestBackofDefault(t *testing.T) {
 	}
 }
 
+func TestBackoffRespectsMax(t *testing.T) {
+	for _, initial := range []time.Duration{0, time.Second} {
+		bo := Backoff{Initial: initial, Max: time.Nanosecond}
+		if got := bo.Pause(); got != bo.Max {
+			t.Errorf("initial %v: first pause = %v, want %v", initial, got, bo.Max)
+		}
+	}
+
+	bo := Backoff{Initial: time.Second, Max: time.Minute, Multiplier: 1e12}
+	bo.Pause()
+	if bo.cur != bo.Max {
+		t.Fatalf("backoff after large multiplier = %v, want %v", bo.cur, bo.Max)
+	}
+}
+
 func TestBackoffExponential(t *testing.T) {
 	backoff := Backoff{Initial: 1, Max: 20, Multiplier: 2}
 	want := []time.Duration{1, 2, 4, 8, 16, 20, 20, 20, 20, 20}
