@@ -192,6 +192,10 @@ func (bo *Backoff) Pause() time.Duration {
 	if bo.Max == 0 {
 		bo.Max = 30 * time.Second
 	}
+	// The initial period (including the default) can exceed a caller's cap.
+	if bo.cur > bo.Max {
+		bo.cur = bo.Max
+	}
 	if bo.Multiplier < 1 {
 		bo.Multiplier = 2
 	}
@@ -200,9 +204,11 @@ func (bo *Backoff) Pause() time.Duration {
 	// https://www.awsarchitectureblog.com/2015/03/backoff.html argues that
 	// that is the best strategy.
 	d := time.Duration(1 + rand.Int63n(int64(bo.cur)))
-	bo.cur = time.Duration(float64(bo.cur) * bo.Multiplier)
-	if bo.cur > bo.Max {
+	// Cap before converting back to Duration so a large product cannot wrap.
+	if next := float64(bo.cur) * bo.Multiplier; next >= float64(bo.Max) {
 		bo.cur = bo.Max
+	} else {
+		bo.cur = time.Duration(next)
 	}
 	return d
 }
