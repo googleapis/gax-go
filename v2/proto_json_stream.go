@@ -105,7 +105,12 @@ func (s *ProtoJSONStream) Recv() (proto.Message, error) {
 		// the closing token ']'. If it is the closing, return io.EOF. If it
 		// isn't, return the original error.
 		if t, _ := s.stream.Token(); t == arrayClose {
+			s.closed = true
 			e = io.EOF
+		} else if err == io.EOF {
+			// The reader ended before the closing bracket. Reporting EOF here
+			// would make a partial response look complete.
+			e = io.ErrUnexpectedEOF
 		}
 		return nil, e
 	}
