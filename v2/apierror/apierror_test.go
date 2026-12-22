@@ -34,6 +34,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -445,6 +446,35 @@ func TestFromError(t *testing.T) {
 
 	if c, _ := FromError(context.DeadlineExceeded); c != nil {
 		t.Errorf("got %s, want nil", c)
+	}
+}
+
+func TestReparseHTTPError(t *testing.T) {
+	source := &googleapi.Error{
+		Code:    http.StatusTooManyRequests,
+		Message: "rate limited",
+		Body:    `{"error":{"details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"RATE_LIMIT_EXCEEDED"}]}}`,
+	}
+	first, ok := ParseError(source, false)
+	if !ok {
+		t.Fatal("could not parse HTTP error")
+	}
+	for _, input := range []error{first, fmt.Errorf("list: %w", first)} {
+		for _, wrap := range []bool{true, false} {
+			got, ok := ParseError(input, wrap)
+			if !ok {
+				t.Fatal("could not reparse APIError")
+			}
+			if got.HTTPCode() != source.Code || got.Reason() != "RATE_LIMIT_EXCEEDED" {
+				t.Errorf("got HTTP %d, reason %q", got.HTTPCode(), got.Reason())
+			}
+			if got.Message() != source.Message || status.Code(got) != status.Code(first) {
+				t.Errorf("message or status changed after parsing %v", input)
+			}
+			if (got.Unwrap() == input) != wrap || (!wrap && got.Unwrap() != nil) {
+				t.Errorf("unexpected unwrap result for wrap=%v", wrap)
+			}
+		}
 	}
 }
 

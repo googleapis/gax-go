@@ -308,6 +308,18 @@ func (a *APIError) Metadata() map[string]string {
 // When err is a googleapi.Error, the status of the returned error will be
 // mapped to the closest equivalent gGRPC status code.
 func (a *APIError) setDetailsFromError(err error) bool {
+	// An HTTP APIError also implements GRPCStatus. Its synthetic status
+	// omits the original HTTP code and structured error details.
+	var provider interface{ GRPCStatus() *status.Status }
+	if errors.As(err, &provider) {
+		if parsed, ok := provider.(*APIError); ok && parsed.httpErr != nil {
+			a.httpErr = parsed.httpErr
+			a.status = parsed.status
+			a.details = parsed.details
+			return true
+		}
+	}
+
 	st, isStatus := status.FromError(err)
 	var herr *googleapi.Error
 	isHTTPErr := errors.As(err, &herr)
